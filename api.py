@@ -1,4 +1,5 @@
 import os
+import json
 import requests
 import time
 
@@ -74,6 +75,57 @@ def get_all_problems(cid, update=False, retry=RETRY):
             return get_all_problems(cid, update, retry - 1)
         else:
             return f"Failed to get problems: {str(e)}"
+
+
+def get_all_problems_from_eval_data(cid, eval_data_path):
+    """
+    Load problems from a JSONL file for offline evaluation data.
+
+    Args:
+        cid (int): Contest ID to filter problems by prefix.
+        eval_data_path (str): Absolute path to JSONL file.
+
+    Returns:
+        dict: {"problems": [{"prob": str, "json_str": str}, ...]}
+    """
+    problems = []
+    try:
+        with open(eval_data_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except Exception:
+                    continue
+                meta = obj.get("meta", {}) if isinstance(obj, dict) else {}
+                candidates = [
+                    meta.get("prob"),
+                    meta.get("id"),
+                    obj.get("prob") if isinstance(obj, dict) else None,
+                    obj.get("id") if isinstance(obj, dict) else None,
+                ]
+                prob = None
+                for candidate in candidates:
+                    if isinstance(candidate, str) and len(candidate) >= 4:
+                        prob = candidate
+                        break
+                if prob is None:
+                    contest_id = (meta.get("contest_id") if isinstance(meta, dict) else None) or (obj.get("contest_id") if isinstance(obj, dict) else None)
+                    index = (meta.get("index") if isinstance(meta, dict) else None) or (obj.get("index") if isinstance(obj, dict) else None)
+                    if contest_id is not None and index is not None:
+                        prob = f"{contest_id}{index}"
+                if not prob:
+                    continue
+                if str(prob).startswith(str(cid)):
+                    problems.append({
+                        "prob": prob,
+                        "json_str": line,
+                    })
+    except Exception:
+        pass
+    return {"problems": problems}
 
 
 def get_problem(prob, retry=RETRY):

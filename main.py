@@ -2,7 +2,7 @@ import json
 import argparse
 import re
 from llm_client import get_response
-from api import get_all_problems, submit_code, check_status, hello, check_auth
+from api import get_all_problems, get_all_problems_from_eval_data, submit_code, check_status, hello, check_auth
 from calc_rating import calc_elo_rating, get_percentile
 
 
@@ -53,6 +53,7 @@ if __name__ == "__main__":
     parser.add_argument("--model", type=str, default="Qwen/Qwen2.5-Coder-7B-Instruct")
     parser.add_argument("--bid", type=int, default=1980)
     parser.add_argument("--eid", type=int, default=1981)
+    parser.add_argument("--eval-data-path", type=str, default=None, help="Path to eval JSONL with problems for offline evaluation")
     args = parser.parse_args()
     model = args.model
 
@@ -69,7 +70,10 @@ if __name__ == "__main__":
 
     status_dict = {}
     for id in range(args.bid, args.eid + 1):
-        problems = get_all_problems(id, True)
+        if args.eval_data_path:
+            problems = get_all_problems_from_eval_data(id, args.eval_data_path)
+        else:
+            problems = get_all_problems(id, True)
         print(f"Problems: {problems}")
         problems = problems["problems"]
         print(f"id: {id}, len(problems) = {len(problems)}")
