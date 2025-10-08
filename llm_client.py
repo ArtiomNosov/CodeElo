@@ -1,5 +1,6 @@
 from typing import Callable, List
 from giga import GigaChat
+from openai import OpenAI
 
 
 openai_api_key = "EMPTY"
