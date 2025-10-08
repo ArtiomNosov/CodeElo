@@ -75,18 +75,27 @@ if __name__ == "__main__":
         else:
             problems = get_all_problems(id, True)
         print(f"Problems: {problems}")
+        if not isinstance(problems, dict) or "problems" not in problems or not isinstance(problems["problems"], list):
+            print("No valid problems structure returned; skipping contest")
+            continue
         problems = problems["problems"]
         print(f"id: {id}, len(problems) = {len(problems)}")
         if not problems:
             continue
         for ith, problem in enumerate(problems):
             print(f"Processing {id}, {ith}, problem: {problem}")
+            if not isinstance(problem, dict) or "json_str" not in problem:
+                print("Invalid problem entry; skipping")
+                continue
             problem_data = json.loads(problem["json_str"])
             print(problem_data.keys())
             html_problem = make_html_problem(problem_data)
             print(html_problem)
             prompt = f"{instruction}\n\n{html_problem}"
 
+            if "prob" not in problem or not isinstance(problem["prob"], str):
+                print("Problem missing 'prob'; skipping")
+                continue
             status_dict[problem["prob"]] = []
             # if 'D' in problem["prob"]:
             #     break
@@ -108,7 +117,12 @@ if __name__ == "__main__":
                     submission_id = submit_code(problem["prob"], lang_id, code, tag=model)
                     # status = check_status(submission_id)
                     print(f"Submitted {problem['prob']}, submission_id: {submission_id}")
-                    submission_id = submission_id["submission_id"]
+                    if isinstance(submission_id, dict) and "submission_id" in submission_id:
+                        submission_id = submission_id["submission_id"]
+                    else:
+                        print("Invalid submission response; skipping")
+                        status_dict[problem["prob"]].append("Error")
+                        continue
                     status_dict[problem["prob"]].append(submission_id)
                 except Exception as e:
                     print(f"Error: {e}")
@@ -123,7 +137,10 @@ if __name__ == "__main__":
                 continue
             status = check_status(submission_id)
             print(f"{key} {ith}: {status}")
-            status_dict[key][ith] = status['status_canonical']
+            if isinstance(status, dict) and 'status_canonical' in status:
+                status_dict[key][ith] = status['status_canonical']
+            else:
+                status_dict[key][ith] = "Unknown"
 
     print(f"status_dict: {status_dict}")
     print(f"Processing {id}, len(problems) = {len(problems)}")
