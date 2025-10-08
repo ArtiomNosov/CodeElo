@@ -1,5 +1,5 @@
-from typing import Callable
-from clients.giga_client import get_response_giga
+from typing import Callable, List
+from giga import GigaChat
 
 
 openai_api_key = "EMPTY"
@@ -27,6 +27,22 @@ def get_response_openai(prompt, model):
     )
     response = chat_response.choices[0].message.content
     return response
+
+
+# stop и top_k — в обёртке ligth-weight-gigachat не предусмотрены, поэтому я их не передавал.
+# https://github.com/QwenLM/CodeElo/blob/main/llm_client.py#L12
+def get_response_giga(prompt: str, model: str) -> str:
+    giga_client = GigaChat()
+    messages: List[dict] = [{"role": "user", "content": prompt}]
+    results = giga_client.create_chat_completion(
+        prompt=messages,
+        model=model,
+        temperature=0.7,
+        top_p=0.8,
+        max_tokens=4096,
+        repetition_penalty=1.1,
+    )
+    return results[0] if results else ""
 
 
 def _choose_backend(model: str) -> Callable[[str, str], str]:
