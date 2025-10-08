@@ -1,4 +1,5 @@
-from openai import OpenAI
+from typing import Callable
+from clients.giga_client import get_response_giga
 
 
 openai_api_key = "EMPTY"
@@ -9,7 +10,7 @@ client = OpenAI(
     base_url=openai_api_base,
 )
 
-def get_response(prompt, model):
+def get_response_openai(prompt, model):
     chat_response = client.chat.completions.create(
         model=model,
         messages=[
@@ -26,6 +27,18 @@ def get_response(prompt, model):
     )
     response = chat_response.choices[0].message.content
     return response
+
+
+def _choose_backend(model: str) -> Callable[[str, str], str]:
+    name = model.lower()
+    if "giga" in name:
+        return get_response_giga
+    return get_response_openai
+
+
+def get_response(prompt, model):
+    backend = _choose_backend(model)
+    return backend(prompt, model)
 
 
 if __name__ == '__main__':
