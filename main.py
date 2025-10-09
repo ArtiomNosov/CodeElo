@@ -1,6 +1,7 @@
 import json
 import argparse
 import re
+import traceback
 from llm_client import get_response
 from api import get_all_problems, get_all_problems_from_eval_data, submit_code, check_status, hello, check_auth
 from calc_rating import calc_elo_rating, get_percentile
@@ -109,30 +110,57 @@ if __name__ == "__main__":
             for _ in range(8):
                 try:
                     response = get_response(prompt, model)
+                    print("DEBUG: LLM raw response received")
                     print(response)
                     code_blocks = extract_code_blocks(response)
                     if not code_blocks:
+                        print("DEBUG: No code block extracted; response preview:")
+                        print(response[:400])
                         print("No code found")
                         status_dict[problem["prob"]].append("No code")
                         continue
                     code_block = code_blocks[0]
                     code = code_block[1]
+                    # Normalize language tag from code fence and fallback to C++ if unknown
                     if code_block[0]:
-                        lang_id = lang_map[code_block[0]]
+                        raw_lang = code_block[0].strip().lower()
+                        print(f"DEBUG: raw code fence language tag='{code_block[0]}' -> raw_lang='{raw_lang}'")
+                        # Common aliases mapping
+                        alias_map = {
+                            "c++": "cpp",
+                            "c#": "csharp",
+                            "py": "python",
+                            "python3": "python",
+                            "js": "javascript",
+                            "node": "node.js",
+                        }
+                        if raw_lang in alias_map:
+                            normalized_lang = alias_map[raw_lang]
+                        else:
+                            normalized_lang = raw_lang
+                        lang_id = lang_map.get(normalized_lang, lang_map["cpp"])  # default to C++
+                        print(f"DEBUG: normalized_lang='{normalized_lang}', chosen lang_id={lang_id}")
                     else:
+                        print("DEBUG: no language tag in fence; defaulting to 'cpp'")
                         lang_id = lang_map["cpp"]
+                    print(f"DEBUG: code preview (first 200 chars):\n{code[:200]}")
                     submission_id = submit_code(problem["prob"], lang_id, code, tag=model)
                     # status = check_status(submission_id)
+                    print(f"DEBUG: submit_code returned: type={type(submission_id).__name__}, value={submission_id}")
                     print(f"Submitted {problem['prob']}, submission_id: {submission_id}")
                     if isinstance(submission_id, dict) and "submission_id" in submission_id:
                         submission_id = submission_id["submission_id"]
                     else:
-                        print("Invalid submission response; skipping")
+                        print("DEBUG: Invalid submission response structure; expected dict with 'submission_id'")
+                        print(f"DEBUG: submission_id value detail: {repr(submission_id)}")
                         status_dict[problem["prob"]].append("Error")
                         continue
                     status_dict[problem["prob"]].append(submission_id)
                 except Exception as e:
                     print(f"Error: {e}")
+                    print(f"DEBUG: exception class={type(e).__name__}, repr={e!r}")
+                    print("DEBUG: full traceback follows:")
+                    traceback.print_exc()
                     status_dict[problem["prob"]].append("Error")
                     continue
                 # exit()
