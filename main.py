@@ -186,10 +186,14 @@ if __name__ == "__main__":
     ratings = {}
     rating_list = []
     for id in range(args.bid, args.eid + 1):
-        ratings[id] = calc_elo_rating(id, status_dict)
-        if "rating" in ratings[id]:
-            rating_list.append(ratings[id]["rating"])
+        rating_value = calc_elo_rating(id, status_dict)
+        ratings[id] = rating_value
+        if isinstance(rating_value, (int, float)):
+            rating_list.append(rating_value)
     print(f"ratings: {ratings}")
-    average_rating = sum(rating_list) / len(rating_list)
-    percentile = get_percentile(average_rating)
-    print(f"Average rating: {average_rating}, percentile: {percentile}")
+    if rating_list:
+        average_rating = sum(rating_list) / len(rating_list)
+        percentile = get_percentile(average_rating)
+        print(f"Average rating: {average_rating}, percentile: {percentile}")
+    else:
+        print("No ratings computed.")
