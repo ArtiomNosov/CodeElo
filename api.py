@@ -8,9 +8,9 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")  # Set in environment
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL")
 
 if not OPENAI_API_KEY:
-    raise ValueError("Missing required environment variable: OPENAI_API_KEY")
+    print("WARNING: OPENAI_API_KEY is not set; proceeding without authentication.")
 if not OPENAI_BASE_URL:
-    raise ValueError("Missing required environment variable: OPENAI_BASE_URL")
+    print("WARNING: OPENAI_BASE_URL is not set; proceeding without authentication.")
 
 RETRY = 3
 DELAY = 10
@@ -31,7 +31,11 @@ def hello(retry=RETRY):
 def check_auth(retry=RETRY):
     try:
         url = f"{OPENAI_BASE_URL}/check_auth"
-        headers = {'Content-Type': 'application/json', 'Authorization': OPENAI_API_KEY}
+        headers = {'Content-Type': 'application/json'}
+        if OPENAI_API_KEY:
+            headers['Authorization'] = OPENAI_API_KEY
+        else:
+            print("WARNING: No OPENAI_API_KEY; calling /check_auth without Authorization header.")
         response = requests.get(url, headers=headers)
         return response
     except Exception as e:
@@ -64,7 +68,9 @@ def get_all_problems(cid, update=False, retry=RETRY):
     """
     try:
         url = f"{OPENAI_BASE_URL}/get_all_problems"
-        headers = {'Content-Type': 'application/json', 'Authorization': OPENAI_API_KEY}
+        headers = {'Content-Type': 'application/json'}
+        if OPENAI_API_KEY:
+            headers['Authorization'] = OPENAI_API_KEY
         params = {'cid': cid, 'update': update}
         response = requests.get(url, headers=headers, params=params, timeout=180)
         assert response.status_code == 200
@@ -97,7 +103,9 @@ def get_problem(prob, retry=RETRY):
     """
     try:
         url = f"{OPENAI_BASE_URL}/get_problem"
-        headers = {'Content-Type': 'application/json', 'Authorization': OPENAI_API_KEY}
+        headers = {'Content-Type': 'application/json'}
+        if OPENAI_API_KEY:
+            headers['Authorization'] = OPENAI_API_KEY
         params = {'prob': prob}
         response = requests.get(url, headers=headers, params=params, timeout=20)
         assert response.status_code == 200
@@ -134,7 +142,9 @@ def submit_code(prob, lang, code, tag="", retry=RETRY):
     """
     try:
         url = f"{OPENAI_BASE_URL}/submit_code"
-        headers = {'Content-Type': 'application/json', 'Authorization': OPENAI_API_KEY}
+        headers = {'Content-Type': 'application/json'}
+        if OPENAI_API_KEY:
+            headers['Authorization'] = OPENAI_API_KEY
         payload = {
             'prob': prob,
             'lang': lang,
@@ -172,7 +182,9 @@ def check_status(submission_id, retry=RETRY):
     """
     try:
         url = f"{OPENAI_BASE_URL}/check_status"
-        headers = {'Content-Type': 'application/json', 'Authorization': OPENAI_API_KEY}
+        headers = {'Content-Type': 'application/json'}
+        if OPENAI_API_KEY:
+            headers['Authorization'] = OPENAI_API_KEY
         params = {'submission_id': submission_id}
         response = requests.get(url, headers=headers, params=params, timeout=20)
         assert response.status_code == 200

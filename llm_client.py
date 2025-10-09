@@ -1,10 +1,14 @@
 from typing import Callable, List
+import os
 from giga import GigaChat
 from openai import OpenAI
 
 
-openai_api_key = "EMPTY"
-openai_api_base = "http://localhost:8000/v1"
+openai_api_key = os.getenv("OPENAI_API_KEY", "")
+openai_api_base = os.getenv("OPENAI_API_BASE", "http://localhost:8000/v1")
+
+if not openai_api_key:
+    print("WARNING: OPENAI_API_KEY is not set; OpenAI client will be initialized without authentication.")
 
 client = OpenAI(
     api_key=openai_api_key,

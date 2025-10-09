@@ -62,11 +62,18 @@ if __name__ == "__main__":
     print(hello())
 
     auth = check_auth()
-    if auth.status_code != 200:
-        print(auth.text)
-        print("Failed to authenticate, set TOKEN in api.py before running")
-        exit()
-    print("Authenticated")
+    # Make authentication optional: warn but do not exit on failure
+    try:
+        if getattr(auth, "status_code", None) != 200:
+            try:
+                print(getattr(auth, "text", "Authentication failed"))
+            except Exception:
+                pass
+            print("WARNING: Authentication failed; proceeding without OpenAI auth.")
+        else:
+            print("Authenticated")
+    except Exception:
+        print("WARNING: Could not verify authentication; proceeding without OpenAI auth.")
 
     status_dict = {}
     for id in range(args.bid, args.eid + 1):
