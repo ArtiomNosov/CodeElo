@@ -39,8 +39,8 @@ def get_response_openai(prompt, model):
 def get_response_giga(prompt: str, model: str) -> str:
     giga_client = GigaChat()
     messages: List[dict] = [{"role": "user", "content": prompt}]
-    results = giga_client.create_chat_completion(
-        prompt=messages,
+    results = giga_client.chat(
+        messages=messages,
         model=model,
         temperature=0.7,
         top_p=0.8,
