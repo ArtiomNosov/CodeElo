@@ -1,6 +1,8 @@
 from typing import Callable, List
 import os
 from giga import GigaChat
+import sys
+import time
 from openai import OpenAI
 
 
@@ -36,6 +38,31 @@ def get_response_openai(prompt, model):
 
 # stop и top_k — в обёртке ligth-weight-gigachat не предусмотрены, поэтому я их не передавал.
 # https://github.com/QwenLM/CodeElo/blob/main/llm_client.py#L12
+def _extract_text_from_giga_response(res) -> str:
+    # list[str]
+    if isinstance(res, list) and res:
+        first = res[0]
+        if isinstance(first, str):
+            return first
+        if isinstance(first, dict):
+            try:
+                return first["message"]["content"]
+            except Exception:
+                return str(first)
+    # dict with choices
+    if isinstance(res, dict):
+        try:
+            choices = res.get("choices") or []
+            if choices:
+                return choices[0].get("message", {}).get("content", "")
+        except Exception:
+            pass
+    # plain str
+    if isinstance(res, str):
+        return res
+    return ""
+
+
 def get_response_giga(prompt: str, model: str) -> str:
     giga_client = GigaChat()
     messages: List[dict] = [{"role": "user", "content": prompt}]
@@ -47,7 +74,7 @@ def get_response_giga(prompt: str, model: str) -> str:
         max_tokens=4096,
         repetition_penalty=1.1,
     )
-    return results[0] if results else ""
+    return _extract_text_from_giga_response(results) if results else ""
 
 
 def _choose_backend(model: str) -> Callable[[str, str], str]:
