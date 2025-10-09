@@ -1,1 +1,2 @@
 giga @ git+https://git@gitlab.com/ru.ush/lightweight-gigachat.git@module
+openai
