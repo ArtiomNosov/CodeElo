@@ -60,21 +60,25 @@ if __name__ == "__main__":
 
     instruction = """"You are a coding expert. Given a competition-level coding problem, you need to write a C++ program to solve it. You may start by outlining your thought process. In the end, please provide the complete code in a code block enclosed with ``` ```."""
 
-    print(hello())
+    is_giga = isinstance(model, str) and ("giga" in model.lower())
+    if not is_giga:
+        print(hello())
 
-    auth = check_auth()
-    # Make authentication optional: warn but do not exit on failure
-    try:
-        if getattr(auth, "status_code", None) != 200:
-            try:
-                print(getattr(auth, "text", "Authentication failed"))
-            except Exception:
-                pass
-            print("WARNING: Authentication failed; proceeding without OpenAI auth.")
-        else:
-            print("Authenticated")
-    except Exception:
-        print("WARNING: Could not verify authentication; proceeding without OpenAI auth.")
+        auth = check_auth()
+        # Make authentication optional: warn but do not exit on failure
+        try:
+            if getattr(auth, "status_code", None) != 200:
+                try:
+                    print(getattr(auth, "text", "Authentication failed"))
+                except Exception:
+                    pass
+                print("WARNING: Authentication failed; proceeding without OpenAI auth.")
+            else:
+                print("Authenticated")
+        except Exception:
+            print("WARNING: Could not verify authentication; proceeding without OpenAI auth.")
+    else:
+        print("INFO: Skipping OpenAI health/auth checks for GigaChat model")
 
     status_dict = {}
     for id in range(args.bid, args.eid + 1):
