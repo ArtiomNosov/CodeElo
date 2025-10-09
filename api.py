@@ -77,11 +77,11 @@ def get_all_problems(cid, update=False, retry=RETRY):
         return response.json()
     except Exception as e:
         if retry > 0:
-            print(f"Failed to get problems, retrying in {DELAY} seconds")
+            print(f"[API] Failed to get problems, retrying in {DELAY} seconds")
             time.sleep(DELAY)
             return get_all_problems(cid, update, retry - 1)
         else:
-            return f"Failed to get problems: {str(e)}"
+            return f"[API] Failed to get problems: {str(e)}"
 
 
 def get_problem(prob, retry=RETRY):
@@ -112,11 +112,11 @@ def get_problem(prob, retry=RETRY):
         return response.json()
     except Exception as e:
         if retry > 0:
-            print(f"Failed to get problem, retrying in {DELAY} seconds")
+            print(f"[API] Failed to get problem, retrying in {DELAY} seconds")
             time.sleep(DELAY)
             return get_problem(prob, retry - 1)
         else:
-            return f"Failed to get problem: {str(e)}"
+            return f"[API] Failed to get problem: {str(e)}"
 
 
 def submit_code(prob, lang, code, tag="", retry=RETRY):
@@ -156,11 +156,11 @@ def submit_code(prob, lang, code, tag="", retry=RETRY):
         return response.json()
     except Exception as e:
         if retry > 0:
-            print(f"Failed to submit code, retrying in {DELAY} seconds")
+            print(f"[API] Failed to submit code, retrying in {DELAY} seconds")
             time.sleep(DELAY)
             return submit_code(prob, lang, code, tag, retry - 1)
         else:
-            return f"Failed to submit code: {str(e)}"
+            return f"[API] Failed to submit code: {str(e)}"
 
 
 def check_status(submission_id, retry=RETRY):
@@ -191,11 +191,11 @@ def check_status(submission_id, retry=RETRY):
         return response.json()
     except Exception as e:
         if retry > 0:
-            print(f"Failed to get problem, retrying in {DELAY} seconds")
+            print(f"[API] Failed to check status, retrying in {DELAY} seconds")
             time.sleep(DELAY)
             return check_status(submission_id, retry - 1)
         else:
-            return f"Failed to get problem: {str(e)}"
+            return f"[API] Failed to check status: {str(e)}"
 
 
 def _extract_contest_id(candidate: Dict[str, Any]) -> Optional[int]:
@@ -355,4 +355,4 @@ def get_all_problems_from_eval_data(cid: int, eval_data_path: str) -> Dict[str, 
                 })
         return {"problems": problems}
     except Exception as e:
-        return {"error": f"Failed to load eval data: {str(e)}", "problems": []}
+        return {"error": f"[EVAL] Failed to load eval data: {str(e)}", "problems": []}
