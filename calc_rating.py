@@ -35,11 +35,15 @@ def calc_elo_rating(contest_id, problem_status):
     penalty = 0
     print(standings.keys())
     print(standings["result"]["problems"])
+    # Normalize local runner verdicts to CF-like codes
+    def _is_accepted(status_value):
+        return status_value in ("AC", "Accepted")
+
     for problem in standings["result"]["problems"]:
         prob = f"{problem['contestId']}{problem['index']}"
         if prob in problem_status.keys():
             for ith, status in enumerate(problem_status[prob]):
-                if status == "AC":
+                if _is_accepted(status):
                     print(f"AC at {prob} in {ith + 1}th submission, total submissions: {len(problem_status[prob])}")
                     if "points" in problem:
                         score += max(0, problem["points"] - 50 * ith)
