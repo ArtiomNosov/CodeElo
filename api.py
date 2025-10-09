@@ -2,6 +2,7 @@ import os
 import json
 import requests
 import time
+from typing import Any, Dict, List, Optional
 
 TOKEN = os.getenv("TOKEN") # Replace with your own token
 BASE_URL = os.getenv("BASE_URL")
@@ -75,57 +76,6 @@ def get_all_problems(cid, update=False, retry=RETRY):
             return get_all_problems(cid, update, retry - 1)
         else:
             return f"Failed to get problems: {str(e)}"
-
-
-def get_all_problems_from_eval_data(cid, eval_data_path):
-    """
-    Load problems from a JSONL file for offline evaluation data.
-
-    Args:
-        cid (int): Contest ID to filter problems by prefix.
-        eval_data_path (str): Absolute path to JSONL file.
-
-    Returns:
-        dict: {"problems": [{"prob": str, "json_str": str}, ...]}
-    """
-    problems = []
-    try:
-        with open(eval_data_path, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    obj = json.loads(line)
-                except Exception:
-                    continue
-                meta = obj.get("meta", {}) if isinstance(obj, dict) else {}
-                candidates = [
-                    meta.get("prob"),
-                    meta.get("id"),
-                    obj.get("prob") if isinstance(obj, dict) else None,
-                    obj.get("id") if isinstance(obj, dict) else None,
-                ]
-                prob = None
-                for candidate in candidates:
-                    if isinstance(candidate, str) and len(candidate) >= 4:
-                        prob = candidate
-                        break
-                if prob is None:
-                    contest_id = (meta.get("contest_id") if isinstance(meta, dict) else None) or (obj.get("contest_id") if isinstance(obj, dict) else None)
-                    index = (meta.get("index") if isinstance(meta, dict) else None) or (obj.get("index") if isinstance(obj, dict) else None)
-                    if contest_id is not None and index is not None:
-                        prob = f"{contest_id}{index}"
-                if not prob:
-                    continue
-                if str(prob).startswith(str(cid)):
-                    problems.append({
-                        "prob": prob,
-                        "json_str": line,
-                    })
-    except Exception:
-        pass
-    return {"problems": problems}
 
 
 def get_problem(prob, retry=RETRY):
@@ -234,3 +184,163 @@ def check_status(submission_id, retry=RETRY):
             return check_status(submission_id, retry - 1)
         else:
             return f"Failed to get problem: {str(e)}"
+
+
+def _extract_contest_id(candidate: Dict[str, Any]) -> Optional[int]:
+    """Best-effort extraction of contest id from various possible fields."""
+    for key in ("contest_id", "contestId", "cid", "contest"):
+        if key in candidate and isinstance(candidate[key], int):
+            return candidate[key]
+    # Try to parse from problem_id-like fields
+    for key in ("problem_id", "prob", "id"):
+        value = candidate.get(key)
+        if isinstance(value, str):
+            # Leading digits before the first non-digit are contest id
+            digits = ""
+            for ch in value:
+                if ch.isdigit():
+                    digits += ch
+                else:
+                    break
+            if digits:
+                try:
+                    return int(digits)
+                except ValueError:
+                    pass
+    return None
+
+
+def _extract_index(candidate: Dict[str, Any]) -> Optional[str]:
+    """Best-effort extraction of problem index (e.g., 'A', 'B1')."""
+    for key in ("index", "letter", "idx"):
+        value = candidate.get(key)
+        if isinstance(value, str) and value:
+            return value
+    # Try to parse from problem_id-like fields
+    for key in ("problem_id", "prob", "id"):
+        value = candidate.get(key)
+        if isinstance(value, str) and value:
+            # Strip leading digits; remaining prefix up to first non-alnum is index
+            i = 0
+            while i < len(value) and value[i].isdigit():
+                i += 1
+            tail = value[i:]
+            # Keep alnum chunk as index
+            j = 0
+            while j < len(tail) and tail[j].isalnum():
+                j += 1
+            idx = tail[:j]
+            if idx:
+                return idx
+    return None
+
+
+def _build_prob(candidate: Dict[str, Any]) -> Optional[str]:
+    """Build a problem identifier from various possible fields."""
+    contest_id = _extract_contest_id(candidate)
+    index = _extract_index(candidate)
+    if contest_id is not None and index:
+        return f"{contest_id}{index}"
+    # Fallbacks
+    for key in ("problem_id", "prob", "id", "uid"):
+        value = candidate.get(key)
+        if isinstance(value, str) and value:
+            return value
+    if contest_id is not None:
+        return str(contest_id)
+    return None
+
+
+def _to_api_problem(candidate: Dict[str, Any], prob: str) -> Dict[str, Any]:
+    """Convert a flat JSONL candidate into the API-shaped problem dict."""
+    title = (
+        candidate.get("title")
+        or candidate.get("name")
+        or candidate.get("problem_name")
+        or f"Problem {prob}"
+    )
+    description = candidate.get("description") or candidate.get("statement") or ""
+    input_desc = candidate.get("input") or candidate.get("input_specification") or ""
+    output_desc = candidate.get("output") or candidate.get("output_specification") or ""
+    examples: List[Any] = candidate.get("examples") or candidate.get("samples") or []
+
+    # Build sections as expected by make_html_problem
+    sections: List[Dict[str, Any]] = []
+    if description:
+        sections.append({
+            "title": "Statement",
+            "value": {"content": f"<p>{description}</p>"}
+        })
+    if input_desc:
+        sections.append({
+            "title": "Input",
+            "value": {"content": f"<p>{input_desc}</p>"}
+        })
+    if output_desc:
+        sections.append({
+            "title": "Output",
+            "value": {"content": f"<p>{output_desc}</p>"}
+        })
+    if isinstance(examples, list) and examples:
+        # Support examples as list of [inp, out] or dicts
+        html_parts: List[str] = []
+        for ex in examples:
+            if isinstance(ex, (list, tuple)) and len(ex) >= 2:
+                inp, out = ex[0], ex[1]
+            elif isinstance(ex, dict):
+                inp = ex.get("input") or ex.get("in") or ""
+                out = ex.get("output") or ex.get("out") or ""
+            else:
+                inp, out = "", ""
+            inp_html = f"<pre>{inp}</pre>" if inp else ""
+            out_html = f"<pre>{out}</pre>" if out else ""
+            if inp_html or out_html:
+                html_parts.append(f"<div><strong>Input</strong>{inp_html}<strong>Output</strong>{out_html}</div>")
+        if html_parts:
+            sections.append({
+                "title": "Examples",
+                "value": {"content": "".join(html_parts)}
+            })
+
+    if not sections:
+        sections = [{"title": "Statement", "value": {"content": "<p>No statement</p>"}}]
+
+    api_problem = {
+        "meta": {"title": title},
+        "statement": {"content": {"sections": sections}},
+    }
+    return api_problem
+
+
+def get_all_problems_from_eval_data(cid: int, eval_data_path: str) -> Dict[str, Any]:
+    """
+    Load problems from a local JSONL file and return them in the same shape as
+    get_all_problems: {"problems": [{"prob": str, "json_str": str}, ...]}.
+
+    Only problems matching the given contest id (cid) are returned.
+    """
+    problems: List[Dict[str, str]] = []
+    try:
+        with open(eval_data_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    candidate = json.loads(line)
+                except Exception:
+                    continue
+                contest_id = _extract_contest_id(candidate)
+                if contest_id != cid:
+                    continue
+                prob = _build_prob(candidate)
+                if not prob:
+                    continue
+                api_problem = _to_api_problem(candidate, prob)
+                problems.append({
+                    "prob": prob,
+                    "json_str": json.dumps(api_problem, ensure_ascii=False)
+                })
+        return {"problems": problems}
+    except Exception as e:
+        return {"error": f"Failed to load eval data: {str(e)}", "problems": []}
