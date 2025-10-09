@@ -4,20 +4,20 @@ import requests
 import time
 from typing import Any, Dict, List, Optional
 
-TOKEN = os.getenv("TOKEN") # Replace with your own token
-BASE_URL = os.getenv("BASE_URL")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")  # Set in environment
+OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL")
 
-if not TOKEN:
-    raise ValueError("Missing required environment variable: TOKEN")
-if not BASE_URL:
-    raise ValueError("Missing required environment variable: BASE_URL")
+if not OPENAI_API_KEY:
+    raise ValueError("Missing required environment variable: OPENAI_API_KEY")
+if not OPENAI_BASE_URL:
+    raise ValueError("Missing required environment variable: OPENAI_BASE_URL")
 
 RETRY = 3
 DELAY = 10
 
 def hello(retry=RETRY):
     try:
-        url = f"{BASE_URL}/"
+        url = f"{OPENAI_BASE_URL}/"
         response = requests.get(url)
         return response.text
     except Exception as e:
@@ -30,8 +30,8 @@ def hello(retry=RETRY):
 
 def check_auth(retry=RETRY):
     try:
-        url = f"{BASE_URL}/check_auth"
-        headers = {'Content-Type': 'application/json', 'Authorization': TOKEN}
+        url = f"{OPENAI_BASE_URL}/check_auth"
+        headers = {'Content-Type': 'application/json', 'Authorization': OPENAI_API_KEY}
         response = requests.get(url, headers=headers)
         return response
     except Exception as e:
@@ -63,8 +63,8 @@ def get_all_problems(cid, update=False, retry=RETRY):
         >>> problems = get_all_problems(2001, update=True, retry=3)
     """
     try:
-        url = f"{BASE_URL}/get_all_problems"
-        headers = {'Content-Type': 'application/json', 'Authorization': TOKEN}
+        url = f"{OPENAI_BASE_URL}/get_all_problems"
+        headers = {'Content-Type': 'application/json', 'Authorization': OPENAI_API_KEY}
         params = {'cid': cid, 'update': update}
         response = requests.get(url, headers=headers, params=params, timeout=180)
         assert response.status_code == 200
@@ -96,8 +96,8 @@ def get_problem(prob, retry=RETRY):
         >>> problem = get_problem("2001", retry=3)
     """
     try:
-        url = f"{BASE_URL}/get_problem"
-        headers = {'Content-Type': 'application/json', 'Authorization': TOKEN}
+        url = f"{OPENAI_BASE_URL}/get_problem"
+        headers = {'Content-Type': 'application/json', 'Authorization': OPENAI_API_KEY}
         params = {'prob': prob}
         response = requests.get(url, headers=headers, params=params, timeout=20)
         assert response.status_code == 200
@@ -133,8 +133,8 @@ def submit_code(prob, lang, code, tag="", retry=RETRY):
         >>> result = submit_code("2000A", 91, "int main() {}", "test", retry=3)
     """
     try:
-        url = f"{BASE_URL}/submit_code"
-        headers = {'Content-Type': 'application/json', 'Authorization': TOKEN}
+        url = f"{OPENAI_BASE_URL}/submit_code"
+        headers = {'Content-Type': 'application/json', 'Authorization': OPENAI_API_KEY}
         payload = {
             'prob': prob,
             'lang': lang,
@@ -171,8 +171,8 @@ def check_status(submission_id, retry=RETRY):
         >>> status = check_status("67890", retry=3)
     """
     try:
-        url = f"{BASE_URL}/check_status"
-        headers = {'Content-Type': 'application/json', 'Authorization': TOKEN}
+        url = f"{OPENAI_BASE_URL}/check_status"
+        headers = {'Content-Type': 'application/json', 'Authorization': OPENAI_API_KEY}
         params = {'submission_id': submission_id}
         response = requests.get(url, headers=headers, params=params, timeout=20)
         assert response.status_code == 200
