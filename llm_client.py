@@ -18,20 +18,44 @@ client = OpenAI(
 )
 
 def get_response_openai(prompt, model):
-    chat_response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "user", "content": prompt},
-        ],
-        stop=["<|eot_id|>", "\n\n---", "\n\n\n", "\n---", "---", '<|im_end|>'],
-        max_tokens=4096,
-        top_p=0.8,
-        temperature=0.7,
-        extra_body={
-            'repetition_penalty': 1.1,
-            'top_k': 20,
-        }
-    )
+    # Try original stops first (for back-compat), then fall back to shorter list, then no stops
+    original_stops = ["<|eot_id|>", "\n\n---", "\n\n\n", "\n---", "---", '<|im_end|>']
+    fallback_stops = ["<|eot_id|>", "<|im_end|>", "\n\n---", "\n---"]
+
+    def _request(stop_list=None):
+        kwargs = dict(
+            model=model,
+            messages=[
+                {"role": "user", "content": prompt},
+            ],
+            max_tokens=4096,
+            top_p=0.8,
+            temperature=0.7,
+            extra_body={
+                'repetition_penalty': 1.1,
+                'top_k': 20,
+            }
+        )
+        if stop_list is not None:
+            kwargs["stop"] = stop_list
+        return client.chat.completions.create(**kwargs)
+
+    try:
+        chat_response = _request(original_stops)
+    except Exception as e:
+        msg = str(e).lower()
+        if ("invalid 'stop'" in msg) or ("array above max length" in msg) or ("array too long" in msg) or ("param': 'stop" in msg):
+            try:
+                chat_response = _request(fallback_stops)
+            except Exception as e2:
+                msg2 = str(e2).lower()
+                if ("invalid 'stop'" in msg2) or ("array above max length" in msg2) or ("array too long" in msg2) or ("param': 'stop" in msg2):
+                    chat_response = _request(None)
+                else:
+                    raise
+        else:
+            raise
+
     response = chat_response.choices[0].message.content
     return response
 
